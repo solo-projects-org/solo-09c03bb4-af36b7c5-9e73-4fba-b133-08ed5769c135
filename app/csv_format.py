@@ -256,3 +256,24 @@ def render_checklist(records: list[dict]) -> str:
     for record in records:
         writer.writerow([record.get(header, "") for header in CHECKLIST_HEADERS])
     return buffer.getvalue()
+
+
+def parse_checklist_csv(csv_text: str) -> list[dict[str, str]]:
+    """把已保存的清单 CSV 全文解析回行记录（用于历史清单按当时内容预览）。
+
+    制表时存入 ``reports.csv_text`` 的就是 :func:`render_checklist` 的产物
+    （UTF-8、CRLF、无 BOM；下载时才由路由补 BOM）。预览历史清单时必须直接
+    解析这份保存内容，而不是用新算法重算快照——旧清单的路径写法/内容因此
+    保持制表当时的样子。
+    """
+    if not csv_text:
+        return []
+    # 兼容个别来源带 BOM 的情况（reports.csv_text 正常不含 BOM）
+    text = csv_text[1:] if csv_text.startswith("\ufeff") else csv_text
+    reader = csv.DictReader(io.StringIO(text))
+    records: list[dict[str, str]] = []
+    for raw in reader:
+        record = {header: (raw.get(header) or "") for header in CHECKLIST_HEADERS}
+        # 容忍表头之外的多余列（正常不会有），不影响模板按固定列渲染
+        records.append(record)
+    return records

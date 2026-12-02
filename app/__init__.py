@@ -23,6 +23,9 @@ def create_app(config: dict | None = None) -> Flask:
         MAX_CONTENT_LENGTH=16 * 1024 * 1024,  # 上传 CSV 上限 16MB
         JSON_AS_ASCII=False,
     )
+    # Flask 3 起 JSON_AS_ASCII 配置不再作用于默认 JSON Provider，
+    # 显式关闭 ensure_ascii，让 /api/* 直接输出 UTF-8 中文（也避免转义膨胀）。
+    app.json.ensure_ascii = False
     if config:
         app.config.update(config)
 

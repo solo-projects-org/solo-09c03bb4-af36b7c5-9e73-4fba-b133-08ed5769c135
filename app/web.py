@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from urllib.parse import quote
 
@@ -20,8 +19,8 @@ from flask import (
     url_for,
 )
 
-from .analysis import analyze_rows, checklist_dicts
-from .csv_format import CHECKLIST_HEADERS
+from .analysis import analyze_rows
+from .csv_format import CHECKLIST_HEADERS, parse_checklist_csv
 from .db import get_db
 from .importer import BatchRejected, import_csv_text, reset_all
 from .reports import get_report, list_reports, start_report
@@ -221,15 +220,14 @@ def report_detail(report_id: int):
     report = get_report(get_db(), report_id)
     if report is None:
         abort(404)
-    snapshot_rows = json.loads(report["snapshot_json"])
-    analysis = analyze_rows(snapshot_rows)
-    records = checklist_dicts(analysis)
+    # 历史清单严格按制表当时保存的 csv_text 预览：直接解析保存内容，
+    # 不用当前算法重算快照（旧清单的路径摘要写法也因此保持原样）。
+    records = parse_checklist_csv(report["csv_text"] or "")
     return render_template(
         "report_detail.html",
         report=report,
         records=records,
         headers=CHECKLIST_HEADERS,
-        analysis=analysis,
     )
 
 

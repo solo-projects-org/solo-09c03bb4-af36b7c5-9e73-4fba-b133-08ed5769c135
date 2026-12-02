@@ -96,7 +96,7 @@
       <thead>
         <tr>
           <th>照片号</th><th>依据对（各自年份区间）</th><th>重合年份区间</th>
-          <th>追溯原件 A</th><th>追溯原件 B</th>
+          <th>追溯原件 A（完整）</th><th>追溯原件 B（完整）</th>
         </tr>
       </thead>
       <tbody>
@@ -109,8 +109,8 @@
             <span class="basis-chip" title="{{ p.chain_b }}">{{ p.basis_b }}<em>{{ p.year_b }}</em></span>
           </td>
           <td><span class="overlap-badge">{{ p.overlap_range }}</span></td>
-          <td class="orig-cell" title="{{ p.chain_a }}">{{ p.originals_a }}</td>
-          <td class="orig-cell" title="{{ p.chain_b }}">{{ p.originals_b }}</td>
+          <td class="orig-cell">{{ p.originals_a }}</td>
+          <td class="orig-cell">{{ p.originals_b }}</td>
         </tr>
       {% endfor %}
       </tbody>
@@ -143,7 +143,9 @@
 {% if a.photos %}
 <section class="card">
   <h2>逐张追溯明细</h2>
-  <p class="hint">展开可查看每条依据的年份、引用目标与追溯到的原件（引用为空的行即原件，原件号等于其依据号）。</p>
+  <p class="hint">展开可查看每条依据的年份、引用目标与追溯到的<b>全部原件号</b>（引用为空的行即原件，原件号等于其依据号）。
+    多层转引会产生海量路线，这里不逐条展开：<b>每个原件只列一条确定的最短路线</b>，并注明到该原件共有多少条路线、省去多少条；
+    并列最短时按依据号自然序选择，调换 CSV 行序结果不变。</p>
   <div class="photo-accordion">
     {% for photo in a.photos %}
     <details class="photo-card" {% if photo.has_pairs %}open{% endif %}>
@@ -156,7 +158,7 @@
       <div class="table-wrap">
         <table class="data-table node-table">
           <thead>
-            <tr><th>依据号</th><th>年份区间（含首尾）</th><th>同照片内引用的依据号</th><th>追溯所得原件</th><th>追溯路径</th></tr>
+            <tr><th>依据号</th><th>年份区间（含首尾）</th><th>同照片内引用的依据号</th><th>追溯所得原件（完整）</th><th>最短追溯路线（每原件一条，注明省去条数）</th></tr>
           </thead>
           <tbody>
           {% for n in photo.nodes %}
@@ -165,7 +167,12 @@
               <td>{{ n.year_range }}</td>
               <td>{% if n.refs %}{% for r in n.refs %}<code class="ref-code">{{ r }}</code> {% endfor %}{% else %}<span class="muted">（留空＝本行为原件）</span>{% endif %}</td>
               <td class="orig-cell">{{ n.originals | join('；') }}</td>
-              <td class="chain-cell">{% for c in n.chains %}{{ c }}<br>{% endfor %}</td>
+              <td class="chain-cell">
+                {% for c in n.chains %}<span class="chain-line">{{ c }}</span>{% endfor %}
+                {% if n.routes_omitted and n.routes_omitted > 0 %}
+                <span class="chain-fold-note">该依据共 {{ n.route_total }} 条追溯路线；按“每原件一条最短路线”展示 {{ n.originals|length }} 条，共省去 {{ n.routes_omitted }} 条未展开。</span>
+                {% endif %}
+              </td>
             </tr>
           {% endfor %}
           </tbody>
@@ -192,12 +199,12 @@
     <div>
       <h3>核查算法</h3>
       <ol>
-        <li>对每条依据沿引用图传递追溯，走到无引用的末端行，得到其<b>追溯所得原件号集合</b>。</li>
-        <li>逐张照片枚举依据对：年份区间有交集（端点相等也算交集）<b>且</b>双方原件集合互不重叠，才列入清单。</li>
-        <li>清单附带<b>重合年份区间</b>与<b>双方原件号</b>（多原件用分号连接）。</li>
+        <li>对每条依据沿引用图传递追溯，走到无引用的末端行，得到其<b>完整的追溯所得原件号集合</b>；多层转引的海量路线只做动态规划摘要，不逐条展开。</li>
+        <li>逐张照片枚举依据对：年份区间有交集（端点相等也算交集）<b>且</b>双方完整原件集合互不重叠，才列入清单。</li>
+        <li>清单附带<b>重合年份区间</b>与<b>双方全部原件号</b>（多原件用分号连接，给全不截断）；<b>追溯路径</b>每个原件只给一条确定的最短路线，并注明路线总数与省去条数，并列最短时按依据号自然序稳定选取。</li>
         <li>一张照片没有这样的依据对，清单中输出一行 <span class="tag tag-pending">待补证</span>。</li>
         <li>新批可补录新依据或替换同照片同号依据；合并后若有<b>缺失引用</b>或<b>循环</b>，整批退回、沿用原依据。</li>
-        <li>每次“开始制表”生成不可变快照清单；制表期间仍可上传更正，但清单始终采用开始制表时的依据。</li>
+        <li>每次“开始制表”生成不可变快照清单；制表期间仍可上传更正，但清单始终采用开始制表时的依据；历史清单的预览与下载都以当时保存的 CSV 内容为准。</li>
       </ol>
     </div>
   </div>
